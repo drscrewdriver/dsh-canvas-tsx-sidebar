@@ -94,7 +94,9 @@
     "release:015": "npm publish --tag dsh-0.1.5",
     "release:017": "npm publish --tag dsh-0.1.7",
     "release:020": "npm publish --tag dsh-0.2.0",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "check:version": "node scripts/star-version.mjs --check",
+    "prebuild": "node scripts/star-version.mjs"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
