@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.13 (2026-12-13)
+
+**0.3.0-rc.1 兼容声明：宿主上界与 React peer 一并放宽。**
+
+- 声明面：engines.dsh 上界统一到 <0.4.0-0（0.3.0-alpha.1 / 0.3.0-rc.1 放行，0.4 明确不承诺）。
+- React peer 按实测判据放宽为 ^18.2.0 || ^19.0.0（无自带副本，无 ReactDOM.render / hydrate / findDOMNode / 字符串 ref / 函数组件 defaultProps 命中）。
+
 ## 0.7.10
 
 - 设置面新增 star 快车道行（单源 _tools/star-row 生成，10 语；GitHub 单色图标 + 仓库直达链接 + 一句工程话术，整行可点，无弹窗无打断）。
