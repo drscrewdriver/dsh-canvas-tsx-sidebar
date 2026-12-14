@@ -2,7 +2,7 @@
 # @bdd-anchor: NS
 # @bdd-anchor: LocaleBundle
 # @bdd-anchor: dictionaries
-# @bdd-hash: 3147ba574d69
+# @bdd-hash: 7acce69d9b59
 
 Feature: client/locales
   作为本仓维护者
