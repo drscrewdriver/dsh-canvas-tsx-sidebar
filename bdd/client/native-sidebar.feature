@@ -2,7 +2,7 @@
 # @bdd-anchor: NativeTabRegistryLike
 # @bdd-anchor: nativeSidebarAvailable
 # @bdd-anchor: registerNativeReportTab
-# @bdd-hash: a712f4cd06ac
+# @bdd-hash: 981bae3f9e21
 
 Feature: client/native-sidebar
   作为本仓维护者

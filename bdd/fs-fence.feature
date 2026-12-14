@@ -4,7 +4,7 @@
 # @bdd-anchor: WorkspaceEscapeError
 # @bdd-anchor: looksBinary
 # @bdd-anchor: requireAbsolute
-# @bdd-hash: 6dd281a6ba5d
+# @bdd-hash: f834d84ed86f
 
 Feature: fs-fence
   作为本仓维护者

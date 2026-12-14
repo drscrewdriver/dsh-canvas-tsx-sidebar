@@ -5,7 +5,7 @@
 # @bdd-anchor: isOutsideWorkspace
 # @bdd-anchor: fsReadText
 # @bdd-anchor: mediaUrl
-# @bdd-hash: 735eb43cafdc
+# @bdd-hash: cc4d25413d43
 
 Feature: client/canvas/sidebar-api
   作为本仓维护者

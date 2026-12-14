@@ -1,7 +1,7 @@
 # @bdd-source: src/gateway.ts
 # @bdd-anchor: WebServerLike
 # @bdd-anchor: registerCanvasGateway
-# @bdd-hash: f00a81cd1943
+# @bdd-hash: 09e3fe226707
 
 Feature: gateway
   作为本仓维护者
