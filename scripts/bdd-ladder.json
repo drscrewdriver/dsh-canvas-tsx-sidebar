@@ -154,7 +154,7 @@
       "rcVersion": "0.7.25-rc.1",
       "type": "B",
       "published": {
-        "rc": false,
+        "rc": true,
         "release": false
       }
     },
