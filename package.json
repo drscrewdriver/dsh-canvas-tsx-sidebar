@@ -39,7 +39,8 @@
     "README.it.md",
     "README.ru.md",
     "README.es.md",
-    "locale"
+    "locale",
+    "bdd"
   ],
   "dsh": {
     "bundle": {
@@ -87,7 +88,7 @@
     "prepublishOnly": "npm run build",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.client.json",
     "lint": "eslint src tests",
-    "test": "vitest run",
+    "test": "vitest run && node scripts/check-bdd-anchors.mjs",
     "audit:bundle": "node scripts/audit-bundle.cjs lib/client.js",
     "clean": "node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\"",
     "mount:check": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/mount-check.ps1",
@@ -96,7 +97,10 @@
     "release:020": "npm publish --tag dsh-0.2.0",
     "prepack": "npm run build",
     "check:version": "node scripts/star-version.mjs --check",
-    "prebuild": "node scripts/star-version.mjs"
+    "prebuild": "node scripts/star-version.mjs",
+    "bdd:gen": "node scripts/gen-bdd-shadow.mjs --write",
+    "bdd:check": "node scripts/gen-bdd-shadow.mjs --check",
+    "test:shadow": "node scripts/test-shadow.mjs --check"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
