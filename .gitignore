@@ -4,3 +4,4 @@ node_modules/
 .DS_Store
 # V8 compile cache + scratch (machine-specific, regenerated)
 .tmp/
+.local/
