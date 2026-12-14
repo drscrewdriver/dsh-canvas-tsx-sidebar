@@ -119,7 +119,16 @@ console.log(`rc=${rcVersion}  release=${version}  dryRun=${DRY}  skipGate=${SKIP
 
 step('preflight');
 const REQUIRED_REGISTRY = 'https://registry.npmjs.org';
-const effectiveRegistry = capture('npm', ['config', 'get', 'registry']).out.trim().replace(/\/+$/, '');
+/** capture() merges stderr into .out, so npm's project-config warnings prefix the value;
+ * take the last URL-shaped line instead of comparing the whole blob. */
+function registryLine(merged) {
+  const urls = String(merged)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^https?:\/\/\S+$/.test(line));
+  return (urls.at(-1) ?? '').replace(/\/+$/, '');
+}
+const effectiveRegistry = registryLine(capture('npm', ['config', 'get', 'registry']).out);
 if (!DRY && effectiveRegistry !== REQUIRED_REGISTRY) {
   die(
     `npm registry is ${effectiveRegistry || '(empty)'}, the ladder publishes to ${REQUIRED_REGISTRY}; ` +
