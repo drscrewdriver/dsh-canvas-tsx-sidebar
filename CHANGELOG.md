@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.7.22 (2026-12-14)
+## 0.7.23-rc.1 (2026-12-14)
 
-**重打 0.7.22：0.7.13 的 tag CI 因 lockfile 未随 peer 声明重生而红。**
+**重打 0.7.23-rc.1：0.7.13 的 tag CI 因 lockfile 未随 peer 声明重生而红。**
 
 - pnpm-lock.yaml 随放宽后的 peer specifier 重生成：CI 的 pnpm install --frozen-lockfile 不再报 ERR_PNPM_OUTDATED_LOCKFILE。
 - 代码与声明面与 0.7.13 一致。
