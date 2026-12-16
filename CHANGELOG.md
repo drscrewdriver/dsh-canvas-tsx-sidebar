@@ -1,3 +1,8 @@
+## 0.7.36 (2026-12-17)
+
+- 宿主 0.3.0-rc.3：`dsh-client-locale` peer 枚举尾部补 `0.3.0-rc.3`（23 → 24 项）。
+- 新增 `tests/peer-hosts.spec.ts` 守护枚举：格式合法、升序无重复、尾部不落后 `MIN_DECLARED_HOST`、不越过 `engines.dsh` 上界。破坏自证：移除 rc.3 → 尾部断言红；还原 → 绿。
+
 # Changelog
 
 ## 0.7.35 (2026-12-16)
