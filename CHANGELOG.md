@@ -1,3 +1,10 @@
+## 0.7.37 (2026-12-26)
+
+**修复：betterSidebar 服务替换后 Canvas 报告页签与文件查看器重绑。**
+
+- `src/client/index.tsx`：报告页签与 `fileViewer` 改经 `ctx.inject` 作用域注册；服务缺席时先坐回 native 页签，到达时移交，替换时重绑到新服务，撤回时恢复 native；bar 拒绝 `registerTab` 时保持 native 并等待后续 bar。
+- 测试：新增 `tests/sidebar-service-rebind.spec.tsx`，覆盖替换重绑、缺席座位/到达移交/撤回恢复、拒绝后重试接受。
+
 ## 0.7.36 (2026-12-17)
 
 - 宿主 0.3.0-rc.3：`dsh-client-locale` peer 枚举尾部补 `0.3.0-rc.3`（23 → 24 项）。
