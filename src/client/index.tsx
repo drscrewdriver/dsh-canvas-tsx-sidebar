@@ -138,119 +138,170 @@ export function apply(ctx: Context): void {
   // plugin with no ordering guarantee against us, and the host tab registry
   // can publish after this apply too — an immediate `ctx.get` misses either
   // one and leaves the plugin inert forever (the 0.1.2 field failure). Both
-  // arms ride the deferred optional `ctx.inject`. The host registry usually
-  // wins the race on 0.1.5+, so this is NOT a one-shot latch: when
-  // better-sidebar arrives after a native seat it HANDS OVER — the native
-  // registration is released and the tab re-seats on the bar, the rail and
-  // manager the user actually sees (the 0.1.5 "invisible tab" failure was a
-  // native seat under a sidebar UI that replaced the official rail).
+  // arms ride the deferred optional `ctx.inject`.
+  //
+  // better-sidebar is bound through its inject scope: each client activation
+  // (HMR / plugin update) re-provides the service, disposing the old scope
+  // (releasing tab + fileViewer) and re-running the callback with the new
+  // service. Cleanup restores the native seat the bar displaced; a late
+  // cleanup of an old scope is identity-guarded and cannot disturb the new
+  // binding.
   let surface: 'none' | 'bar' | 'native' = 'none'
   let nativeDisposer: (() => void) | undefined
+  let nativeRegistry: NativeTabRegistryLike | undefined
+  let boundBar: BetterSidebarService | undefined
+  let barDisposers: (() => void)[] = []
+  let disposed = false
 
-  const registerOnBar = (bar: BetterSidebarService): void => {
-    if (surface === 'bar') return
-    if (surface === 'native') {
-      const release = nativeDisposer
-      nativeDisposer = undefined
-      try {
-        release?.()
-      } catch { /* a half-torn-down native seat must not block the handover */ }
-      console.info(`${LOG} surface=bar (handed over from native)`)
-    } else {
-      console.info(`${LOG} surface=bar`)
-    }
-    surface = 'bar'
-    // Dictionary self-check: a raw key here means the locale namespace never
-    // landed (register threw or locale was absent at apply), which is the
-    // `tab.title` chip failure this probe exists to attribute.
-    console.info(`${LOG} title=${JSON.stringify(t('tab.title'))}`)
-    ctx.effect(
-      () =>
-        guarded('registerTab', () =>
-          bar.registerTab({
-          id: TAB_ID,
-          title: () => t('tab.title'),
-          description: () => t('tab.desc'),
-          icon: (size: number) => CanvasIcon(size),
-          order: 60, // built-ins: editor 10, git 20, subagent 30, sidechat 35, terminal 40, browser 50
-          single: true, // ≡ dedupeKey: () => id — reopen focuses the existing tab
-          component: props =>
-            createElement(CanvasReportTab, {
-              t,
-              scope: props.scope,
-              tab: props.tab,
-              // `bar`, not `props.store` — updateTab lives on the service.
-              service: bar,
-              visible: props.visible,
-            }),
-          }),
-        ),
-      'dsh-canvas-tsx-sidebar: tab',
-    )
-
-    // File viewer: claims every .tsx; a canvas file renders as a live document,
-    // anything else shows the raw source. The Side card settings page gets an
-    // enable/disable switch so the user can restore the built-in code viewer.
-    ctx.effect(
-      () =>
-        guarded('registerFileViewer', () =>
-          bar.registerFileViewer({
-          id: VIEWER_ID,
-          title: () => t('viewer.title'),
-          icon: (size: number) => CanvasIcon(size),
-          exts: ['tsx'],
-          priority: 50, // above default 0; built-in `code` viewer sits at -100
-          fetchStrategy: 'fsRead',
-          component: props =>
-            createElement(CanvasFileViewer, {
-              scope: props.scope,
-              path: props.path,
-              title: props.title,
-            }),
-        }),
-        ),
-      'dsh-canvas-tsx-sidebar: viewer',
-    )
+  const releaseNative = (): void => {
+    const release = nativeDisposer
+    nativeDisposer = undefined
+    if (typeof release !== 'function') return
+    try {
+      release()
+    } catch { /* a half-torn-down native seat must not block the handover */ }
   }
 
   const registerOnNative = (registry: NativeTabRegistryLike | undefined): void => {
+    if (disposed || registry === undefined) return
+    const previousRegistry = nativeRegistry
+    nativeRegistry = registry
+    // A bound bar owns the surface; remember the registry for cleanup re-seat.
+    if (surface === 'bar' || boundBar !== undefined) return
+    if (surface === 'native' && nativeDisposer !== undefined) {
+      if (previousRegistry === registry) return
+      surface = 'none'
+      releaseNative()
+    }
     if (surface !== 'none') return
     surface = 'native'
     console.info(`${LOG} surface=native`)
     // Native host, no better-sidebar: the report tab registers straight into
     // the official right sidebar; the file-viewer seat is not ported (see
     // native-sidebar.tsx scope notes) and `.tsx` opens keep their host viewer.
-    ctx.effect(
-      () => {
-        nativeDisposer = guarded('native tab', () => registerNativeReportTab(ctx, registry, { id: TAB_ID, kind: TAB_KIND, order: 60, t }))
-        return () => {
-          nativeDisposer = undefined
-        }
-      },
-      'dsh-canvas-tsx-sidebar: native tab',
-    )
+    nativeDisposer = guarded('native tab', () => registerNativeReportTab(ctx, registry, { id: TAB_ID, kind: TAB_KIND, order: 60, t }))
   }
 
-  // Arm 1: better-sidebar, immediate read first, deferred retry otherwise.
-  let bar: BetterSidebarService | undefined
-  try {
-    bar = (ctx as unknown as { betterSidebar?: BetterSidebarService }).betterSidebar
-  } catch { /* strict proxy: undeclared service read */ }
-  if (bar === undefined) {
+  const releaseBar = (): void => {
+    const disposers = barDisposers.splice(0).reverse()
+    boundBar = undefined
+    for (const dispose of disposers) {
+      try {
+        dispose()
+      } catch (error) {
+        console.error(`${LOG} bar disposer failed`, error)
+      }
+    }
+  }
+
+  /** Identity-guarded cleanup for one bar scope; restores the native seat. */
+  const cleanupBarScope = (service: BetterSidebarService): void => {
+    if (boundBar !== service) return
+    releaseBar()
+    surface = 'none'
+    registerOnNative(nativeRegistry)
+  }
+
+  const bindBar = (service: BetterSidebarService): boolean => {
+    if (typeof (service as unknown as { registerTab?: unknown }).registerTab !== 'function') return false
+    if (boundBar === service) return true
+    if (boundBar !== undefined) {
+      releaseBar()
+      surface = 'none'
+    }
+    // Dictionary self-check: a raw key here means the locale namespace never
+    // landed (register threw or locale was absent at apply), which is the
+    // `tab.title` chip failure this probe exists to attribute.
+    console.info(`${LOG} title=${JSON.stringify(t('tab.title'))}`)
+    let disposeTab: () => void
     try {
-      bar = (ctx as unknown as { get?: (n: string) => unknown }).get?.('betterSidebar') as BetterSidebarService | undefined
-    } catch { /* ignore */ }
+      disposeTab = service.registerTab({
+        id: TAB_ID,
+        title: () => t('tab.title'),
+        description: () => t('tab.desc'),
+        icon: (size: number) => CanvasIcon(size),
+        order: 60, // built-ins: editor 10, git 20, subagent 30, sidechat 35, terminal 40, browser 50
+        single: true, // ≡ dedupeKey: () => id — reopen focuses the existing tab
+        component: props =>
+          createElement(CanvasReportTab, {
+            t,
+            scope: props.scope,
+            tab: props.tab,
+            // `bar`, not `props.store` — updateTab lives on the service.
+            service,
+            visible: props.visible,
+          }),
+      })
+    } catch (error) {
+      console.error(`${LOG} registerTab failed`, error)
+      // The bar rejected the board: do not claim the surface; keep/restore native.
+      if (surface === 'none') registerOnNative(nativeRegistry)
+      return false
+    }
+    // File viewer: claims every .tsx; a canvas file renders as a live document,
+    // anything else shows the raw source. The Side card settings page gets an
+    // enable/disable switch so the user can restore the built-in code viewer.
+    let disposeViewer: () => void = () => {}
+    try {
+      const viewerDispose = service.registerFileViewer({
+        id: VIEWER_ID,
+        title: () => t('viewer.title'),
+        icon: (size: number) => CanvasIcon(size),
+        exts: ['tsx'],
+        priority: 50, // above default 0; built-in `code` viewer sits at -100
+        fetchStrategy: 'fsRead',
+        component: props =>
+          createElement(CanvasFileViewer, {
+            scope: props.scope,
+            path: props.path,
+            title: props.title,
+          }),
+      })
+      if (typeof viewerDispose === 'function') disposeViewer = viewerDispose
+    } catch (error) {
+      console.error(`${LOG} registerFileViewer failed`, error)
+    }
+    if (surface === 'native') {
+      releaseNative()
+      console.info(`${LOG} surface=bar (handed over from native)`)
+    } else {
+      console.info(`${LOG} surface=bar`)
+    }
+    surface = 'bar'
+    boundBar = service
+    barDisposers = [
+      typeof disposeTab === 'function' ? disposeTab : () => {},
+      disposeViewer,
+    ]
+    return true
   }
-  if (bar !== undefined) {
-    registerOnBar(bar)
-  } else {
-    ;(ctx as unknown as {
-      inject: (deps: string[], cb: (scope: { betterSidebar?: BetterSidebarService }) => void) => void
-    }).inject(['betterSidebar'], (scope) => {
-      const svc = scope.betterSidebar ?? (scope as unknown as { get?: (n: string) => unknown }).get?.('betterSidebar')
-      if (svc !== undefined) registerOnBar(svc as BetterSidebarService)
-    })
-  }
+
+  // Arm 1: better-sidebar, always through the inject scope. It fires
+  // immediately when the service already exists and again on every
+  // replacement; scope disposal disposes tab + fileViewer and restores native.
+  ;(ctx as unknown as {
+    inject: (
+      deps: string[],
+      cb: (scope: {
+        betterSidebar?: BetterSidebarService
+        get?: (n: string) => unknown
+        effect?: (fn: () => unknown, label?: string) => unknown
+      }) => unknown,
+    ) => void
+  }).inject(['betterSidebar'], (scope) => {
+    let svc: BetterSidebarService | undefined
+    try { svc = scope.betterSidebar } catch { /* strict proxy */ }
+    if (svc === undefined) {
+      try { svc = scope.get?.('betterSidebar') as BetterSidebarService | undefined } catch { /* ignore */ }
+    }
+    if (svc === undefined) return
+    if (!bindBar(svc)) return
+    const cleanup = (): void => cleanupBarScope(svc)
+    if (typeof scope.effect === 'function') {
+      scope.effect(() => cleanup, 'dsh-canvas-tsx-sidebar: bar binding')
+    }
+    return cleanup
+  })
 
   // Arm 2: the host's own tab registry (0.1.5+). Never fires on ≤0.1.2. The
   // registry is read from the INJECTED scope — a root ctx.get of this
@@ -261,6 +312,16 @@ export function apply(ctx: Context): void {
     registerOnNative(scope.sidebarRightTabs)
   })
 
+  // Root unload cleanup: release whichever surface is live (bar or native).
+  ctx.effect(
+    () => () => {
+      disposed = true
+      releaseBar()
+      surface = 'none'
+      releaseNative()
+    },
+    'dsh-canvas-tsx-sidebar: surface cleanup',
+  )
   // One-line environment snapshot: what this apply could see at mount time.
   // Cross-reference with the `surface=` line to tell "arm never fired" from
   // "arm fired and registration threw" (guarded logs that part).
@@ -274,8 +335,8 @@ export function apply(ctx: Context): void {
     }
     const env = {
       locale: locale !== undefined,
-      barAtApply: bar !== undefined,
-      nativeTabsAtApply,
+      barAtApply: boundBar !== undefined,
+      nativeTabsAtApply: nativeTabsAtApply || nativeRegistry !== undefined,
     }
     console.info(`${LOG} env ${JSON.stringify(env)}`)
     // localStorage breadcrumb: the console listener is unreliable across
