@@ -1,3 +1,7 @@
+## 0.7.38-rc.1 (2026-12-27)
+
+- **DSH 0.4.0 适配（rc 预发布）**：`engines.dsh` 与 `@deepseek-ai/dsh-*` peer 上界抬到 `<0.5.0-0`；0.4.0 枚举追加到 peer 清单（tests/peer-hosts.spec.ts 同步）。
+
 ## 0.7.37 (2026-12-26)
 
 **修复：betterSidebar 服务替换后 Canvas 报告页签与文件查看器重绑。**

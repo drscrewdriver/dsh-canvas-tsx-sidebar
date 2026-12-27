@@ -21,10 +21,10 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 /** The newest host tag this plugin claims. Bump together with the peer list. */
-const MIN_DECLARED_HOST = '0.3.0-rc.3'
+const MIN_DECLARED_HOST = '0.4.0-rc.1'
 
 /** The upper bound the engine gate uses; no enumerated host may sit above it. */
-const CEILING = '0.4.0-0'
+const CEILING = '0.5.0-0'
 
 const HOST_TAG = /^(\d+)\.(\d+)\.(\d+)-(rc|alpha)\.(\d+)$/
 
